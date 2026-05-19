@@ -320,21 +320,6 @@ export class QRBlock extends BaseBlock {
         }
     }
 
-        try {
-            // Generate QR Code
-            // We use a fixed size for the preview.
-            new QRCode(this.qrContainer, {
-                text: text,
-                width: 200,
-                height: 200,
-                colorDark : "#000000",
-                colorLight : "#ffffff",
-                correctLevel : QRCode.CorrectLevel.H
-            });
-        } catch (e) {
-            console.error(e);
-        }
-    }
 
     onPreviewMode(active) {
         if (active) {
@@ -345,9 +330,6 @@ export class QRBlock extends BaseBlock {
             this.inputContainer.style.display = 'block';
             this.settingsBtn.style.display = 'block';
             // Leave settings panel hidden unless manually toggled
-        }
-    } else {
-            this.inputContainer.style.display = 'block';
         }
     }
 
@@ -387,14 +369,6 @@ export class QRBlock extends BaseBlock {
         } else {
             // Fallback: render error text
             ctx.fillStyle = this.settings.invert ? 'white' : 'black';
-            ctx.font = '20px sans-serif';
-            ctx.fillText('QR Code Error', 10, 50);
-        }
-
-        return canvas;
-    } else {
-            // Fallback: render error text
-            ctx.fillStyle = 'black';
             ctx.font = '20px sans-serif';
             ctx.fillText('QR Code Error', 10, 50);
         }
