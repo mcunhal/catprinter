@@ -124,8 +124,12 @@ export class QRBlock extends BaseBlock {
             case 'vcard':
                 this.fieldsContainer.appendChild(this.createInput('firstName', 'First Name'));
                 this.fieldsContainer.appendChild(this.createInput('lastName', 'Last Name'));
+                this.fieldsContainer.appendChild(this.createInput('company', 'Company'));
+                this.fieldsContainer.appendChild(this.createInput('title', 'Job Title'));
                 this.fieldsContainer.appendChild(this.createInput('phone', 'Phone Number', 'tel'));
                 this.fieldsContainer.appendChild(this.createInput('email', 'Email Address', 'email'));
+                this.fieldsContainer.appendChild(this.createInput('website', 'Website', 'url'));
+                this.fieldsContainer.appendChild(this.createTextarea('address', 'Address'));
                 this.fieldsContainer.appendChild(this.createTextarea('conditions', 'Medical Conditions'));
                 this.fieldsContainer.appendChild(this.createTextarea('medications', 'Medications'));
                 this.fieldsContainer.appendChild(this.createInput('bloodType', 'Blood Type'));
@@ -167,8 +171,12 @@ export class QRBlock extends BaseBlock {
                 let vcard = `BEGIN:VCARD\nVERSION:3.0\n`;
                 vcard += `N:${this.data.lastName || ''};${this.data.firstName || ''};;;\n`;
                 vcard += `FN:${this.data.firstName || ''} ${this.data.lastName || ''}\n`;
+                if (this.data.company) vcard += `ORG:${this.data.company}\n`;
+                if (this.data.title) vcard += `TITLE:${this.data.title}\n`;
                 if (this.data.phone) vcard += `TEL;TYPE=CELL:${this.data.phone}\n`;
                 if (this.data.email) vcard += `EMAIL:${this.data.email}\n`;
+                if (this.data.website) vcard += `URL:${this.data.website}\n`;
+                if (this.data.address) vcard += `ADR;TYPE=WORK:;;${this.data.address.replace(/\n/g, ' ')};;;;\n`;
 
                 let combinedNotes = [];
                 if (this.data.conditions) combinedNotes.push(`Conditions: ${this.data.conditions}`);
