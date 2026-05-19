@@ -499,3 +499,9 @@ main {
 .qr-select {
     background-color: #fff;
 }
+
+/* QR Settings specific overrides */
+.qr-settings-panel {
+    margin-top: 8px;
+    margin-bottom: 8px;
+}

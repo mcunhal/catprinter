@@ -7,6 +7,56 @@ export class QRBlock extends BaseBlock {
         // State
         this.format = 'url';
         this.data = { url: "https://example.com" };
+        this.settings = { padding: 1, invert: false }; // Default 1mm padding
+
+        // Settings UI
+        this.settingsBtn = document.createElement('button');
+        this.settingsBtn.className = 'btn-settings-toggle';
+        this.settingsBtn.innerHTML = '⚙️ Settings';
+
+        this.settingsPanel = document.createElement('div');
+        this.settingsPanel.className = 'image-settings-panel qr-settings-panel';
+        this.settingsPanel.style.display = 'none';
+
+        // Padding Setting
+        const paddingGroup = document.createElement('div');
+        paddingGroup.className = 'setting-group';
+        const paddingLabel = document.createElement('label');
+        paddingLabel.textContent = 'Border (mm): ';
+        const paddingInput = document.createElement('input');
+        paddingInput.type = 'number';
+        paddingInput.min = '0';
+        paddingInput.max = '20';
+        paddingInput.value = this.settings.padding;
+        paddingInput.addEventListener('input', (e) => {
+            this.settings.padding = parseInt(e.target.value) || 0;
+            this.triggerUpdate();
+        });
+        paddingGroup.appendChild(paddingLabel);
+        paddingGroup.appendChild(paddingInput);
+
+        // Invert Setting
+        const invertGroup = document.createElement('div');
+        invertGroup.className = 'setting-group';
+        const invertLabel = document.createElement('label');
+        invertLabel.textContent = 'Invert Colors: ';
+        const invertInput = document.createElement('input');
+        invertInput.type = 'checkbox';
+        invertInput.checked = this.settings.invert;
+        invertInput.addEventListener('change', (e) => {
+            this.settings.invert = e.target.checked;
+            this.triggerUpdate();
+        });
+        invertGroup.appendChild(invertLabel);
+        invertGroup.appendChild(invertInput);
+
+        this.settingsPanel.appendChild(paddingGroup);
+        this.settingsPanel.appendChild(invertGroup);
+
+        this.settingsBtn.addEventListener('click', () => {
+            const isHidden = this.settingsPanel.style.display === 'none';
+            this.settingsPanel.style.display = isHidden ? 'flex' : 'none';
+        });
 
         // UI
         this.inputContainer = document.createElement('div');
@@ -54,6 +104,8 @@ export class QRBlock extends BaseBlock {
         this.inputContainer.appendChild(this.formatSelect);
         this.inputContainer.appendChild(this.fieldsContainer);
 
+        this.content.appendChild(this.settingsBtn);
+        this.content.appendChild(this.settingsPanel);
         this.content.appendChild(this.inputContainer);
         this.content.appendChild(this.qrContainer);
 
@@ -240,6 +292,35 @@ export class QRBlock extends BaseBlock {
         }
 
         try {
+            // Calculate size based on padding (384px total width)
+            // 8 dots per mm
+            const paddingPx = this.settings.padding * 8;
+            let qrSize = 384 - (paddingPx * 2);
+            // Minimum reasonable size
+            if (qrSize < 50) qrSize = 50;
+
+            const colorDark = this.settings.invert ? "#ffffff" : "#000000";
+            const colorLight = this.settings.invert ? "#000000" : "#ffffff";
+
+            // Generate QR Code
+            new QRCode(this.qrContainer, {
+                text: text,
+                width: qrSize,
+                height: qrSize,
+                colorDark : colorDark,
+                colorLight : colorLight,
+                correctLevel : QRCode.CorrectLevel.H
+            });
+
+            // Set background color of container for preview if inverted
+            this.qrContainer.style.backgroundColor = colorLight;
+
+        } catch (e) {
+            console.error(e);
+        }
+    }
+
+        try {
             // Generate QR Code
             // We use a fixed size for the preview.
             new QRCode(this.qrContainer, {
@@ -258,7 +339,14 @@ export class QRBlock extends BaseBlock {
     onPreviewMode(active) {
         if (active) {
             this.inputContainer.style.display = 'none';
+            this.settingsBtn.style.display = 'none';
+            this.settingsPanel.style.display = 'none';
         } else {
+            this.inputContainer.style.display = 'block';
+            this.settingsBtn.style.display = 'block';
+            // Leave settings panel hidden unless manually toggled
+        }
+    } else {
             this.inputContainer.style.display = 'block';
         }
     }
@@ -267,20 +355,21 @@ export class QRBlock extends BaseBlock {
         const text = this.getPayload();
         if (!text) return null;
 
-        const paddingVertical = (options.paddingVertical || 0) * 8;
-        // QR Block ignores horizontal padding for scaling (it's fixed 200px),
-        // but acts as "margins" if we want strictly correct paper layout.
-        // For now, let's keep it centered but add vertical padding.
+        // Use block's internal padding setting first
+        const paddingHorizontalPx = this.settings.padding * 8;
+        // Include vertical padding from options if provided, otherwise match horizontal
+        const paddingVerticalPx = (options.paddingVertical !== undefined) ? options.paddingVertical * 8 : paddingHorizontalPx;
 
-        const qrSize = 200;
-        const canvasHeight = qrSize + (paddingVertical * 2);
+        const qrSize = Math.max(50, 384 - (paddingHorizontalPx * 2));
+        const canvasHeight = qrSize + (paddingVerticalPx * 2);
 
         const canvas = document.createElement('canvas');
         canvas.width = 384;
         canvas.height = canvasHeight;
 
         const ctx = canvas.getContext('2d');
-        ctx.fillStyle = 'white';
+        const bgColor = this.settings.invert ? 'black' : 'white';
+        ctx.fillStyle = bgColor;
         ctx.fillRect(0, 0, 384, canvasHeight);
 
         // Grab the canvas generated by QRCode lib
@@ -291,12 +380,19 @@ export class QRBlock extends BaseBlock {
         const source = srcCanvas || srcImg;
 
         if (source) {
-            // Center horizontally: (384 - 200) / 2 = 92
+            // Center horizontally
             const x = (384 - qrSize) / 2;
-            // Center vertically with padding: paddingVertical
-            const y = paddingVertical;
+            const y = paddingVerticalPx;
             ctx.drawImage(source, x, y, qrSize, qrSize);
         } else {
+            // Fallback: render error text
+            ctx.fillStyle = this.settings.invert ? 'white' : 'black';
+            ctx.font = '20px sans-serif';
+            ctx.fillText('QR Code Error', 10, 50);
+        }
+
+        return canvas;
+    } else {
             // Fallback: render error text
             ctx.fillStyle = 'black';
             ctx.font = '20px sans-serif';
