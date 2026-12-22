@@ -1,9 +1,11 @@
-import { connectPrinter, disconnectPrinter, isPrinterConnected, getBatteryLevel, getLastKnownBatteryLevel, setDisconnectCallback } from './printer.js';
-import { logger, setupLoggerUI } from './logger.js';
-import { BlockManager } from './BlockManager.js';
-import { TextBlock } from './blocks/TextBlock.js';
-import { ImageBlock } from './blocks/ImageBlock.js';
-import { QRBlock } from './blocks/QRBlock.js';
+import { connectPrinter, disconnectPrinter, isPrinterConnected, getBatteryLevel, getLastKnownBatteryLevel, setDisconnectCallback } from './printer.js?v=1.8.3';
+import { logger, setupLoggerUI } from './logger.js?v=1.8.3';
+import { BlockManager } from './BlockManager.js?v=1.8.3';
+import { TextBlock } from './blocks/TextBlock.js?v=1.8.3';
+import { ImageBlock } from './blocks/ImageBlock.js?v=1.8.3';
+import { QRBlock } from './blocks/QRBlock.js?v=1.8.3';
+
+export const APP_VERSION = 'v1.8.3';
 
 // === State ===
 let batteryCheckInterval = null;
@@ -46,6 +48,7 @@ const batteryLevel = document.getElementById('batteryLevel');
 
 // === Initialization ===
 setupLoggerUI(logWrapper, printProgressBar);
+logger.info(`Thermal Studio ${APP_VERSION} ready`);
 const manager = new BlockManager(blocksContainer);
 
 // === Event Listeners ===

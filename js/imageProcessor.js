@@ -1,6 +1,6 @@
 // Image processor for MXW01 printer
-import { logger } from './logger.js';
-import { PRINTER_WIDTH } from './printer.js';
+import { logger } from './logger.js?v=1.8.3';
+import { PRINTER_WIDTH } from './printer.js?v=1.8.3';
 
 export class ImageProcessor {
     constructor() {

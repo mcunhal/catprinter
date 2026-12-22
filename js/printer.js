@@ -1,5 +1,5 @@
 // Web Bluetooth Printer API for MXW01 and Standard/Cat Printers
-import { logger } from './logger.js';
+import { logger } from './logger.js?v=1.8.3';
 
 export const PRINTER_WIDTH = 384;
 export const PRINTER_WIDTH_BYTES = PRINTER_WIDTH / 8;

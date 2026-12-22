@@ -1,4 +1,4 @@
-import { PRINTER_WIDTH } from './printer.js';
+import { PRINTER_WIDTH } from './printer.js?v=1.8.3';
 
 /**
  * Renders the content of the Quill editor to a canvas using html2canvas.

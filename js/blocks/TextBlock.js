@@ -1,6 +1,6 @@
-import { BaseBlock } from './BaseBlock.js';
-import { renderTextToCanvas } from '../textRenderer.js';
-import { logger } from '../logger.js';
+import { BaseBlock } from './BaseBlock.js?v=1.8.3';
+import { renderTextToCanvas } from '../textRenderer.js?v=1.8.3';
+import { logger } from '../logger.js?v=1.8.3';
 
 export class TextBlock extends BaseBlock {
     constructor(manager) {

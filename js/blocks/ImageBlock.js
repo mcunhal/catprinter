@@ -1,5 +1,5 @@
-import { BaseBlock } from './BaseBlock.js';
-import { ImageProcessor } from '../imageProcessor.js';
+import { BaseBlock } from './BaseBlock.js?v=1.8.3';
+import { ImageProcessor } from '../imageProcessor.js?v=1.8.3';
 
 export class ImageBlock extends BaseBlock {
     constructor(manager) {
