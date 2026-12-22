@@ -35,16 +35,20 @@
             <div class="settings-row">
                 <label for="printDensity">Print Density (Intensity)</label>
                 <div style="display: flex; gap: 8px; align-items: center;">
-                    <input type="range" id="printDensity" min="0" max="255" value="93" style="flex:1">
-                    <span id="printDensityDisplay" style="font-size: 0.8rem; width: 30px;">93</span>
+                    <input type="range" id="printDensity" min="0" max="255" value="128" style="flex:1">
+                    <span id="printDensityDisplay" style="font-size: 0.8rem; width: 30px;">128</span>
                 </div>
             </div>
             <div class="settings-row">
-                <label for="printSpeed">Print Speed (Standard)</label>
+                <label for="printSpeed">Print Speed Delay <span style="font-size: 0.7rem; opacity: 0.8;">(Higher = Slower / Darker)</span></label>
                 <div style="display: flex; gap: 8px; align-items: center;">
-                    <input type="range" id="printSpeed" min="0" max="255" value="33" style="flex:1">
-                    <span id="printSpeedDisplay" style="font-size: 0.8rem; width: 30px;">33</span>
+                    <input type="range" id="printSpeed" min="10" max="150" value="55" style="flex:1">
+                    <span id="printSpeedDisplay" style="font-size: 0.8rem; width: 30px;">55</span>
                 </div>
+                <label style="display:flex; align-items:center; gap:6px; cursor:pointer; margin-top: 4px; font-size: 0.75rem;">
+                    <input type="checkbox" id="linkSpeedToIntensity" checked style="width: auto;">
+                    Auto-adjust speed with intensity
+                </label>
             </div>
             <div class="settings-row">
                 <label>Padding (mm)</label>
@@ -110,7 +114,10 @@
     <div id="logDrawer" class="log-drawer">
         <div class="log-drawer-header">
             <h2>Printer Log</h2>
-            <button id="closeLogBtn" class="btn-icon">×</button>
+            <div style="display: flex; gap: 6px; align-items: center;">
+                <button id="copyLogBtn" class="btn btn-secondary" style="padding: 4px 10px; font-size: 0.75rem;" title="Copy logs to clipboard" aria-label="Copy logs to clipboard">Copy</button>
+                <button id="closeLogBtn" class="btn-icon" aria-label="Close log">×</button>
+            </div>
         </div>
         <div class="log-drawer-body">
             <div id="logWrapper" class="log-wrapper"></div>

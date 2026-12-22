@@ -400,30 +400,34 @@ class StandardDriver {
       await sleep(50);
 
       // 2. Configure Print Density/Speed
+      const intensity = options.intensity !== undefined
+        ? Math.max(0, Math.min(255, options.intensity))
+        : 128;
 
-      // 2a. Set DPI (0xA4) -> 200dpi (Payload 50 / 0x32) based on NaitLee protocol
-      await this.sendCommand(0xA4, Uint8Array.of(0x32));
+      // 2a. Set Quality/Density level (0xA4) -> 0x31 (lightest) to 0x35 (darkest)
+      const qualityVal = 0x31 + Math.round((intensity / 255) * 4);
+      logger.debug(`[Standard] Setting Quality (0xA4) to 0x${qualityVal.toString(16)} (from intensity ${intensity})`);
+      await this.sendCommand(0xA4, Uint8Array.of(qualityVal));
       await sleep(50);
 
       // 2b. Set Speed (0xBD)
-      // NaitLee formula: speed = 4 * (Quality + 5). Default Quality 3 -> Speed 32.
-      // Higher value = Slower speed = Darker print.
-      // We'll set a default of 33 (slightly slower/darker than default).
-      const speedVal = options.speed !== undefined ? options.speed : 33;
-      logger.debug(`[Standard] Setting Speed to ${speedVal} (0x${speedVal.toString(16)})`);
+      // Higher value = Slower stepper motor = Longer thermal dwell = Darker print.
+      // Many Standard/Cat firmwares rely primarily on speed (0xBD) for print darkness.
+      const speedVal = options.speed !== undefined
+        ? Math.max(10, Math.min(255, options.speed))
+        : Math.round(20 + (intensity / 255) * 70);
+      logger.debug(`[Standard] Setting Speed (0xBD) to ${speedVal} (0x${speedVal.toString(16)})`);
       await this.sendCommand(0xBD, Uint8Array.of(speedVal));
       await sleep(50);
 
-      // 2c. Set Energy (0xAF) & Apply (0xBE)
-      // Map 0-255 intensity to 0-65535 energy.
-      // Default NaitLee medium is 0x4000 (16384).
-      // Intensity 100 -> 25600. Intensity 200 -> 51200.
-      const energyVal = (options.intensity || 200) * 256;
-      const energyBytes = new Uint8Array([energyVal & 0xFF, (energyVal >> 8) & 0xFF]); // Little Endian
+      // 2c. Set Energy (0xAF) & Apply / Drawing Mode (0xBE)
+      // Map 0-255 intensity to 0x0000-0xFFFF energy (Little Endian).
+      const energyVal = Math.min(0xFFFF, Math.round((intensity / 255) * 0xFFFF));
+      const energyBytes = new Uint8Array([energyVal & 0xFF, (energyVal >> 8) & 0xFF]);
 
-      logger.debug(`[Standard] Setting Energy to 0x${energyVal.toString(16)}`);
+      logger.debug(`[Standard] Setting Energy (0xAF) to ${energyVal} (0x${energyVal.toString(16)})`);
       await this.sendCommand(0xAF, energyBytes);
-      await this.sendCommand(0xBE, Uint8Array.of(0x01)); // Apply
+      await this.sendCommand(0xBE, Uint8Array.of(0x01)); // Text/dark drawing mode & apply
       await sleep(50);
 
       // 3. Start Lattice (0xA6)
@@ -472,6 +476,16 @@ class StandardDriver {
 // Global active driver
 let activeDriver = null;
 let activeDevice = null;
+let onDisconnectCallback = null;
+
+function handleDisconnected() {
+  logger.warn('Printer disconnected');
+  activeDevice = null;
+  activeDriver = null;
+  if (onDisconnectCallback) {
+    onDisconnectCallback();
+  }
+}
 
 // Helper to determine driver type via handshake
 async function detectDriver(device, server, controlChar, notifyChar) {
@@ -593,6 +607,7 @@ export async function connectPrinter() {
     logger.info(`Printer found: "${device.name}"`);
     const server = await device.gatt.connect();
     activeDevice = device;
+    device.addEventListener('gattserverdisconnected', handleDisconnected);
     
     // Dump Services for Debugging (User Request)
     try {
@@ -647,9 +662,14 @@ export async function printImage(canvas, options) {
 export async function disconnectPrinter() {
   if (activeDevice && activeDevice.gatt.connected) {
     logger.info('Disconnecting printer...');
+    activeDevice.removeEventListener('gattserverdisconnected', handleDisconnected);
     activeDevice.gatt.disconnect();
     activeDevice = null;
     activeDriver = null;
     logger.success('Printer disconnected.');
   }
+}
+
+export function setDisconnectCallback(callback) {
+  onDisconnectCallback = callback;
 }

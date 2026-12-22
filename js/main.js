@@ -1,4 +1,4 @@
-import { connectPrinter, disconnectPrinter, isPrinterConnected, getBatteryLevel, getLastKnownBatteryLevel } from './printer.js';
+import { connectPrinter, disconnectPrinter, isPrinterConnected, getBatteryLevel, getLastKnownBatteryLevel, setDisconnectCallback } from './printer.js';
 import { logger, setupLoggerUI } from './logger.js';
 import { BlockManager } from './BlockManager.js';
 import { TextBlock } from './blocks/TextBlock.js';
@@ -28,9 +28,11 @@ const printDensityInput = document.getElementById('printDensity');
 const printDensityDisplay = document.getElementById('printDensityDisplay');
 const printSpeedInput = document.getElementById('printSpeed');
 const printSpeedDisplay = document.getElementById('printSpeedDisplay');
+const linkSpeedCheckbox = document.getElementById('linkSpeedToIntensity');
 const paddingVerticalInput = document.getElementById('paddingVertical');
 const paddingHorizontalInput = document.getElementById('paddingHorizontal');
 const clearLogBtn = document.getElementById('clearLogBtn');
+const copyLogBtn = document.getElementById('copyLogBtn');
 const showLogBtn = document.getElementById('showLogBtn');
 
 const logDrawer = document.getElementById('logDrawer');
@@ -90,16 +92,25 @@ function updateEmptyState() {
     }
 }
 
+function resetConnectionUI() {
+    connectBtn.textContent = 'Connect';
+    connectBtn.classList.remove('btn-secondary');
+    connectBtn.classList.add('btn-primary');
+    printBtn.disabled = true;
+    batteryIndicator.style.display = 'none';
+    if (batteryCheckInterval) {
+        clearInterval(batteryCheckInterval);
+        batteryCheckInterval = null;
+    }
+}
+
+setDisconnectCallback(resetConnectionUI);
+
 // Printer Connection
 connectBtn.addEventListener('click', async () => {
     if (isPrinterConnected()) {
         await disconnectPrinter();
-        connectBtn.textContent = 'Connect';
-        connectBtn.classList.remove('btn-secondary');
-        connectBtn.classList.add('btn-primary');
-        printBtn.disabled = true;
-        batteryIndicator.style.display = 'none';
-        if (batteryCheckInterval) clearInterval(batteryCheckInterval);
+        resetConnectionUI();
         return;
     }
 
@@ -196,20 +207,66 @@ previewBtn.addEventListener('click', () => {
     manager.setPreviewMode(isPreview);
 });
 
+// Map intensity (0-255) to Standard printer speed delay (20-90; higher = slower/darker)
+function intensityToSpeed(intensity) {
+    return Math.round(20 + (intensity / 255) * 70);
+}
+
 // Density Input
 printDensityInput.addEventListener('input', (e) => {
-    printDensityDisplay.textContent = e.target.value;
+    const val = parseInt(e.target.value, 10);
+    printDensityDisplay.textContent = val;
+
+    if (linkSpeedCheckbox && linkSpeedCheckbox.checked) {
+        const linkedSpeed = intensityToSpeed(val);
+        printSpeedInput.value = linkedSpeed;
+        printSpeedDisplay.textContent = linkedSpeed;
+    }
 });
 
-// Speed Input
+// Speed Input (manual override unlinks auto-adjust so user's custom speed sticks)
 printSpeedInput.addEventListener('input', (e) => {
     printSpeedDisplay.textContent = e.target.value;
+    if (linkSpeedCheckbox && linkSpeedCheckbox.checked) {
+        linkSpeedCheckbox.checked = false;
+    }
 });
+
+if (linkSpeedCheckbox) {
+    linkSpeedCheckbox.addEventListener('change', (e) => {
+        if (e.target.checked) {
+            const linkedSpeed = intensityToSpeed(parseInt(printDensityInput.value, 10));
+            printSpeedInput.value = linkedSpeed;
+            printSpeedDisplay.textContent = linkedSpeed;
+        }
+    });
+}
 
 // Log UI
 clearLogBtn.addEventListener('click', () => {
     logger.clear();
 });
+
+if (copyLogBtn) {
+    copyLogBtn.addEventListener('click', () => {
+        const logs = logger.getLogs();
+        const text = logs.map(entry => {
+            const time = entry.timestamp.toTimeString().split(' ')[0];
+            const data = entry.data ? ' ' + JSON.stringify(entry.data) : '';
+            return `[${time}] ${entry.level.toUpperCase()}: ${entry.message}${data}`;
+        }).join('\n');
+
+        navigator.clipboard.writeText(text).then(() => {
+            const originalText = copyLogBtn.textContent;
+            copyLogBtn.textContent = 'Copied!';
+            setTimeout(() => {
+                copyLogBtn.textContent = originalText;
+            }, 2000);
+        }).catch(err => {
+            logger.error('Failed to copy logs', { error: err.message });
+        });
+    });
+}
 
 showLogBtn.addEventListener('click', () => {
     logDrawer.classList.toggle('open');
