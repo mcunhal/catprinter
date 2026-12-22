@@ -52,8 +52,9 @@
 }
 
 /* Hide specific controls in preview */
-.preview-mode .ql-toolbar {
-    display: none;
+.preview-mode .ql-toolbar,
+.preview-mode .landscape-badge {
+    display: none !important;
 }
 
 .preview-mode .image-settings-panel,

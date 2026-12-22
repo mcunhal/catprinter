@@ -1,9 +1,23 @@
 import { BaseBlock } from './BaseBlock.js';
 import { renderTextToCanvas } from '../textRenderer.js';
+import { logger } from '../logger.js';
 
 export class TextBlock extends BaseBlock {
     constructor(manager) {
         super(manager, 'text');
+
+        this.orientation = 'portrait';
+
+        // Landscape indicator badge (shown only when in landscape mode)
+        this.landscapeBadge = document.createElement('div');
+        this.landscapeBadge.className = 'landscape-badge';
+        this.landscapeBadge.textContent = '↔ Landscape Banner (prints lengthwise along roll)';
+        this.landscapeBadge.style.display = 'none';
+
+        // Preview canvas for landscape mode when global preview is active
+        this.landscapePreviewCanvas = document.createElement('canvas');
+        this.landscapePreviewCanvas.className = 'text-landscape-preview';
+        this.landscapePreviewCanvas.style.display = 'none';
 
         // Editor container
         this.editorContainer = document.createElement('div');
@@ -11,7 +25,9 @@ export class TextBlock extends BaseBlock {
         // Unique ID for Quill
         this.editorContainer.id = `editor-${this.id}`;
 
+        this.content.appendChild(this.landscapeBadge);
         this.content.appendChild(this.editorContainer);
+        this.content.appendChild(this.landscapePreviewCanvas);
 
         // Initialize Quill after a brief delay to ensure DOM insertion (or handle it in render)
         // Actually, Quill needs the element to be in DOM or at least created.
@@ -44,8 +60,48 @@ export class TextBlock extends BaseBlock {
 
         // UX: Auto-focus if it's a new block? Maybe.
 
-        // Add Custom Font Size Input
+        // Add Custom Font Size Input & Orientation Toggle
         this._addCustomFontSizeInput();
+        this._addOrientationToggle();
+    }
+
+    _addOrientationToggle() {
+        const toolbar = this.quill.getModule('toolbar');
+        if (!toolbar || !toolbar.container) return;
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'ql-orientation-toggle';
+        btn.textContent = '↕ Portrait';
+        btn.title = 'Toggle Portrait / Landscape (Banner) orientation';
+        btn.setAttribute('aria-label', 'Toggle Portrait or Landscape orientation');
+        btn.setAttribute('aria-pressed', 'false');
+
+        btn.addEventListener('click', (e) => {
+            e.preventDefault();
+            this.setOrientation(this.orientation === 'portrait' ? 'landscape' : 'portrait');
+        });
+
+        this.orientationBtn = btn;
+
+        const formatGroup = document.createElement('span');
+        formatGroup.className = 'ql-formats';
+        formatGroup.appendChild(btn);
+        toolbar.container.appendChild(formatGroup);
+    }
+
+    setOrientation(orientation) {
+        this.orientation = orientation === 'landscape' ? 'landscape' : 'portrait';
+        const isLandscape = this.orientation === 'landscape';
+
+        this.editorContainer.classList.toggle('landscape-mode', isLandscape);
+        this.landscapeBadge.style.display = isLandscape ? 'block' : 'none';
+
+        if (this.orientationBtn) {
+            this.orientationBtn.textContent = isLandscape ? '↔ Landscape' : '↕ Portrait';
+            this.orientationBtn.classList.toggle('active', isLandscape);
+            this.orientationBtn.setAttribute('aria-pressed', String(isLandscape));
+        }
     }
 
     _addCustomFontSizeInput() {
@@ -95,40 +151,52 @@ export class TextBlock extends BaseBlock {
         }
     }
 
-    onPreviewMode(active) {
+    async onPreviewMode(active) {
         if (!this.quill) return;
         if (active) {
             this.quill.disable();
+            if (this.orientation === 'landscape') {
+                try {
+                    const paddingVerticalInput = document.getElementById('paddingVertical');
+                    const paddingHorizontalInput = document.getElementById('paddingHorizontal');
+                    const paddingVertical = paddingVerticalInput ? parseInt(paddingVerticalInput.value, 10) || 0 : 0;
+                    const paddingHorizontal = paddingHorizontalInput ? parseInt(paddingHorizontalInput.value, 10) || 0 : 0;
+
+                    const rendered = await this.renderCanvas({ paddingVertical, paddingHorizontal });
+                    if (rendered) {
+                        this.landscapePreviewCanvas.width = rendered.width;
+                        this.landscapePreviewCanvas.height = rendered.height;
+                        const ctx = this.landscapePreviewCanvas.getContext('2d');
+                        ctx.drawImage(rendered, 0, 0);
+                        this.editorContainer.style.display = 'none';
+                        this.landscapePreviewCanvas.style.display = 'block';
+                    }
+                } catch (err) {
+                    logger.warn('Failed to render landscape preview', { error: err.message });
+                }
+            }
         } else {
             this.quill.enable();
+            this.landscapePreviewCanvas.style.display = 'none';
+            this.editorContainer.style.display = '';
         }
     }
 
     async renderCanvas(options = {}) {
-        // Use the existing renderer
-        // We need to pass the editor element. Quill creates a .ql-editor div inside our container.
-
-        // Convert global mm padding to pixels?
-        // Note: main.js passes raw values from input.
-        // We assume main.js handles mm->px or passes raw numbers.
-        // Checking main.js:
-        // const paddingVertical = parseInt(paddingVerticalInput.value) || 0;
-        // So they are integer values (likely mm from the label).
-        // renderTextToCanvas expects pixels?
-        // Looking at js/textRenderer.js:
-        // const result = await renderTextToCanvas(editorElement, { paddingVertical: paddingVerticalPx ... });
-        // The OLD main.js did `Math.round(paddingVerticalMm * 8)`.
-        // The NEW main.js (v4/5) just passes `parseInt`.
-        // FIX: We should probably convert to pixels here if they are passed as integers.
         // Assuming 8 dots/mm (203dpi) is the standard for these printers.
-
         const paddingVertical = (options.paddingVertical || 0) * 8;
         const paddingHorizontal = (options.paddingHorizontal || 0) * 8;
 
         const result = await renderTextToCanvas(this.editorContainer, {
             paddingVertical: paddingVertical,
-            paddingHorizontal: paddingHorizontal
+            paddingHorizontal: paddingHorizontal,
+            orientation: this.orientation
         });
+
+        if (result.warnings && result.warnings.length > 0) {
+            result.warnings.forEach(w => logger.warn(w));
+        }
+
         return result.canvas || result;
     }
 }
