@@ -1,5 +1,5 @@
-import { logger } from './logger.js?v=1.8.3';
-import { printImage } from './printer.js?v=1.8.3';
+import { logger } from './logger.js?v=1.8.4';
+import { printImage } from './printer.js?v=1.8.4';
 
 export class BlockManager {
     constructor(containerElement) {

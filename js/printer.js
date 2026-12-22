@@ -1,5 +1,5 @@
 // Web Bluetooth Printer API for MXW01 and Standard/Cat Printers
-import { logger } from './logger.js?v=1.8.3';
+import { logger } from './logger.js?v=1.8.4';
 
 export const PRINTER_WIDTH = 384;
 export const PRINTER_WIDTH_BYTES = PRINTER_WIDTH / 8;
@@ -414,20 +414,21 @@ class StandardDriver {
     const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 
     try {
-      // 1. Start Printing (0xA3)
-      logger.debug('[Standard] Sending Start Printing');
+      // 1. Get Device State & Start Printing (0xA3) - matches NaitLee/Cat-Printer _prepare()
+      logger.debug('[Standard] Sending Get Device State & Start Printing (0xA3)');
+      await this.sendCommand(0xA3, Uint8Array.of(0x00));
+      await sleep(30);
       await this.sendCommand(0xA3, Uint8Array.of(0x00));
       await sleep(50);
 
-      // 2. Configure Print Density/Speed
+      // 2. Configure Print Density/Speed (exact NaitLee/Cat-Printer sequence for SC03h/GB0x/MX0x)
       const intensity = options.intensity !== undefined
         ? Math.max(0, Math.min(255, options.intensity))
         : 128;
 
-      // 2a. Set Quality/Density level (0xA4) -> 0x31 (lightest) to 0x35 (darkest)
-      const qualityVal = 0x31 + Math.round((intensity / 255) * 4);
-      logger.debug(`[Standard] Setting Quality (0xA4) to 0x${qualityVal.toString(16)} (from intensity ${intensity})`);
-      await this.sendCommand(0xA4, Uint8Array.of(qualityVal));
+      // 2a. Set DPI as 200 (0xA4 -> 50 / 0x32)
+      logger.debug('[Standard] Setting DPI 200 (0xA4 -> 0x32)');
+      await this.sendCommand(0xA4, Uint8Array.of(0x32));
       await sleep(50);
 
       // 2b. Set Speed (0xBD)
@@ -442,14 +443,19 @@ class StandardDriver {
       await this.sendCommand(0xBD, Uint8Array.of(speedVal));
       await sleep(50);
 
-      // 2c. Set Energy (0xAF) & Apply / Drawing Mode (0xBE)
+      // 2c. Set Energy (0xAF), Apply Energy (0xBE), and Update Device (0xA9)
       // Map 0-255 intensity to 0x0000-0xFFFF energy (Little Endian).
+      // 0xA9 (update_device) is required after 0xAF/0xBE so the printer actually commits the new speed & energy!
       const energyVal = Math.min(0xFFFF, Math.round((intensity / 255) * 0xFFFF));
       const energyBytes = new Uint8Array([energyVal & 0xFF, (energyVal >> 8) & 0xFF]);
 
       logger.debug(`[Standard] Setting Energy (0xAF) to ${energyVal} (0x${energyVal.toString(16)})`);
       await this.sendCommand(0xAF, energyBytes);
-      await this.sendCommand(0xBE, Uint8Array.of(0x01)); // Text/dark drawing mode & apply
+      await sleep(30);
+      logger.debug('[Standard] Applying Energy (0xBE) & Updating Device (0xA9)');
+      await this.sendCommand(0xBE, Uint8Array.of(0x01)); // Apply energy
+      await sleep(30);
+      await this.sendCommand(0xA9, Uint8Array.of(0x00)); // Update device / commit config
       await sleep(50);
 
       // 3. Start Lattice (0xA6)
@@ -486,9 +492,11 @@ class StandardDriver {
       const latticeEnd = new Uint8Array([0xaa, 0x55, 0x17, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x17]);
       await this.sendCommand(0xA6, latticeEnd);
 
-      // 6. Feed Paper (0xA1) -> Payload: 0x80 0x00 (128 pixels)
+      // 6. Reset speed for fast paper feed, Feed Paper (0xA1), and refresh device state (0xA3)
+      await this.sendCommand(0xBD, Uint8Array.of(8));
       logger.debug('[Standard] Feeding Paper');
       await this.sendCommand(0xA1, new Uint8Array([0x80, 0x00]));
+      await this.sendCommand(0xA3, Uint8Array.of(0x00));
 
       // Post-print delay to prevent overlapping jobs/buffer overflow
       // This ensures the printer finishes mechanically before the next block starts.

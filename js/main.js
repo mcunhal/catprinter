@@ -1,11 +1,11 @@
-import { connectPrinter, disconnectPrinter, isPrinterConnected, getBatteryLevel, getLastKnownBatteryLevel, setDisconnectCallback } from './printer.js?v=1.8.3';
-import { logger, setupLoggerUI } from './logger.js?v=1.8.3';
-import { BlockManager } from './BlockManager.js?v=1.8.3';
-import { TextBlock } from './blocks/TextBlock.js?v=1.8.3';
-import { ImageBlock } from './blocks/ImageBlock.js?v=1.8.3';
-import { QRBlock } from './blocks/QRBlock.js?v=1.8.3';
+import { connectPrinter, disconnectPrinter, isPrinterConnected, getBatteryLevel, getLastKnownBatteryLevel, setDisconnectCallback } from './printer.js?v=1.8.4';
+import { logger, setupLoggerUI } from './logger.js?v=1.8.4';
+import { BlockManager } from './BlockManager.js?v=1.8.4';
+import { TextBlock } from './blocks/TextBlock.js?v=1.8.4';
+import { ImageBlock } from './blocks/ImageBlock.js?v=1.8.4';
+import { QRBlock } from './blocks/QRBlock.js?v=1.8.4';
 
-export const APP_VERSION = 'v1.8.3';
+export const APP_VERSION = 'v1.8.4';
 
 // === State ===
 let batteryCheckInterval = null;

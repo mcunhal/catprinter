@@ -1,4 +1,4 @@
-import { BaseBlock } from './BaseBlock.js?v=1.8.3';
+import { BaseBlock } from './BaseBlock.js?v=1.8.4';
 
 export class QRBlock extends BaseBlock {
     constructor(manager) {
