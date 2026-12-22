@@ -431,12 +431,14 @@ class StandardDriver {
       await sleep(50);
 
       // 2b. Set Speed (0xBD)
-      // Higher value = Slower stepper motor = Longer thermal dwell = Darker print.
-      // Many Standard/Cat firmwares rely primarily on speed (0xBD) for print darkness.
-      const speedVal = options.speed !== undefined
-        ? Math.max(10, Math.min(255, options.speed))
-        : Math.round(20 + (intensity / 255) * 70);
-      logger.debug(`[Standard] Setting Speed (0xBD) to ${speedVal} (0x${speedVal.toString(16)})`);
+      // UI speed is 0-100% (100% = fastest/lightest, 0% = slowest/darkest).
+      // Protocol 0xBD takes a motor step delay byte (higher delay = slower motor = darker print).
+      // Map 100% -> 20 (fast), 50% -> 65 (medium-dark), 0% -> 110 (slowest/darkest).
+      const speedPercent = options.speed !== undefined
+        ? Math.max(0, Math.min(100, options.speed))
+        : Math.round(100 - (intensity / 255) * 100);
+      const speedVal = Math.round(110 - (speedPercent / 100) * 90);
+      logger.debug(`[Standard] Setting Speed (0xBD) to ${speedVal} (0x${speedVal.toString(16)}) from UI speed ${speedPercent}%`);
       await this.sendCommand(0xBD, Uint8Array.of(speedVal));
       await sleep(50);
 

@@ -207,9 +207,9 @@ previewBtn.addEventListener('click', () => {
     manager.setPreviewMode(isPreview);
 });
 
-// Map intensity (0-255) to Standard printer speed delay (20-90; higher = slower/darker)
-function intensityToSpeed(intensity) {
-    return Math.round(20 + (intensity / 255) * 70);
+// Map intensity (0-255) inversely to Print Speed (100% = fastest/lightest, 0% = slowest/darkest)
+function intensityToSpeedPercent(intensity) {
+    return Math.round(100 - (intensity / 255) * 100);
 }
 
 // Density Input
@@ -218,15 +218,15 @@ printDensityInput.addEventListener('input', (e) => {
     printDensityDisplay.textContent = val;
 
     if (linkSpeedCheckbox && linkSpeedCheckbox.checked) {
-        const linkedSpeed = intensityToSpeed(val);
+        const linkedSpeed = intensityToSpeedPercent(val);
         printSpeedInput.value = linkedSpeed;
-        printSpeedDisplay.textContent = linkedSpeed;
+        printSpeedDisplay.textContent = `${linkedSpeed}%`;
     }
 });
 
 // Speed Input (manual override unlinks auto-adjust so user's custom speed sticks)
 printSpeedInput.addEventListener('input', (e) => {
-    printSpeedDisplay.textContent = e.target.value;
+    printSpeedDisplay.textContent = `${e.target.value}%`;
     if (linkSpeedCheckbox && linkSpeedCheckbox.checked) {
         linkSpeedCheckbox.checked = false;
     }
@@ -235,9 +235,9 @@ printSpeedInput.addEventListener('input', (e) => {
 if (linkSpeedCheckbox) {
     linkSpeedCheckbox.addEventListener('change', (e) => {
         if (e.target.checked) {
-            const linkedSpeed = intensityToSpeed(parseInt(printDensityInput.value, 10));
+            const linkedSpeed = intensityToSpeedPercent(parseInt(printDensityInput.value, 10));
             printSpeedInput.value = linkedSpeed;
-            printSpeedDisplay.textContent = linkedSpeed;
+            printSpeedDisplay.textContent = `${linkedSpeed}%`;
         }
     });
 }
