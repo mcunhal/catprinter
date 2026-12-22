@@ -354,6 +354,26 @@ class StandardDriver {
     this.notifyChar = notifyChar;
     this.lastKnownBatteryLevel = null;
     this.isPrinting = false;
+    this.flowPaused = false;
+
+    this.handleNotification = this.handleNotification.bind(this);
+    if (this.notifyChar) {
+      this.notifyChar.addEventListener('characteristicvaluechanged', this.handleNotification);
+    }
+  }
+
+  handleNotification(event) {
+    const data = new Uint8Array(event.target.value.buffer);
+    // Standard Cat-Printer flow control notification: 0x51 0x78 0xAE ... payload[0] = 0x10 (pause) / 0x00 (resume)
+    if (data.length >= 7 && data[0] === 0x51 && data[1] === 0x78 && data[2] === 0xAE) {
+      if (data[6] === 0x10) {
+        this.flowPaused = true;
+        logger.debug('[Standard] Flow control: PAUSE requested by printer');
+      } else if (data[6] === 0x00) {
+        this.flowPaused = false;
+        logger.debug('[Standard] Flow control: RESUME requested by printer');
+      }
+    }
   }
 
   createCommand(cmdId, payload) {
@@ -437,15 +457,25 @@ class StandardDriver {
       await sleep(50);
 
       // 4. Send Image Data (0xA2)
-      logger.info(`Printing ${height} rows...`);
+      // Pace row delivery proportionally to speedVal (slower motor needs more time per row)
+      // and respect 0xAE BLE flow-control PAUSE/RESUME notifications so long banners don't overflow RAM.
+      const rowDelayMs = Math.max(8, Math.round(speedVal * 0.25));
+      logger.info(`Printing ${height} rows (pacing: ${rowDelayMs}ms/row)...`);
+      this.flowPaused = false;
       for (let y = 0; y < height; y++) {
+        // Wait if printer requested BLE flow-control pause (max 5s safety timeout)
+        let pauseWait = 0;
+        while (this.flowPaused && pauseWait < 5000) {
+          await sleep(50);
+          pauseWait += 50;
+        }
+
         let rowBytes = encode1bppRow(rotatedRows[y]);
 
         // No bit reversal needed (LSB source -> LSB printer)
-
         await this.sendCommand(0xA2, rowBytes);
 
-        if (y % 5 === 0) await sleep(5);
+        await sleep(rowDelayMs);
         if (y % 20 === 0) logger.setProgress(Math.round((y / height) * 100));
       }
 

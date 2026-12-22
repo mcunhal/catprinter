@@ -92,7 +92,6 @@ export async function renderTextToCanvas(editorElement, options = {}) {
         // Create final canvas
         const finalCanvas = document.createElement('canvas');
         const ctx = finalCanvas.getContext('2d');
-        ctx.fillStyle = 'white';
 
         if (orientation === 'landscape') {
             // LANDSCAPE (BANNER) MODE
@@ -100,6 +99,8 @@ export async function renderTextToCanvas(editorElement, options = {}) {
             finalCanvas.width = PRINTER_WIDTH;
             finalCanvas.height = contentWidth + (paddingVertical * 2);
 
+            // Note: setting canvas width/height resets context state, so fillStyle MUST be set after.
+            ctx.fillStyle = '#ffffff';
             ctx.fillRect(0, 0, finalCanvas.width, finalCanvas.height);
 
             // Center text across the printable paper width when it fits
@@ -118,6 +119,8 @@ export async function renderTextToCanvas(editorElement, options = {}) {
             finalCanvas.width = PRINTER_WIDTH;
             finalCanvas.height = contentHeight + (paddingVertical * 2);
 
+            // Note: setting canvas width/height resets context state, so fillStyle MUST be set after.
+            ctx.fillStyle = '#ffffff';
             ctx.fillRect(0, 0, finalCanvas.width, finalCanvas.height);
 
             // Draw with horizontal & vertical padding
