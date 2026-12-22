@@ -59,6 +59,17 @@ header h1 {
   gap: 8px;
 }
 
+.version-badge {
+  font-size: 0.7rem;
+  font-weight: 500;
+  color: var(--color-text-light);
+  background-color: var(--color-bg);
+  border: 1px solid var(--color-border);
+  border-radius: 9999px;
+  padding: 2px 7px;
+  line-height: 1.2;
+}
+
 .header-controls {
   display: flex;
   gap: 8px;
